@@ -7,7 +7,9 @@ import { DashboardFiltersProvider } from "@/context/DashboardFiltersContext";
 import ProfileCompletionGate from "@/components/UserProfileCard/ProfileCompletionGate";
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
-  const isDashboard = usePathname() === "/";
+  const pathname = usePathname();
+  const isDashboard = pathname === "/";
+  const isSingleScreenPage = isDashboard || pathname === "/transactions";
 
   return (
     <ProfileCompletionGate>
@@ -18,12 +20,12 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
             <TopBar />
             <main
               className={`min-h-0 min-w-0 flex-1 overflow-x-hidden overscroll-contain bg-[#080b12] p-3 text-slate-100 sm:p-4 ${
-                isDashboard ? "overflow-y-auto xl:overflow-y-hidden" : "overflow-y-auto"
+                isSingleScreenPage ? "overflow-y-auto xl:overflow-y-hidden" : "overflow-y-auto"
               }`}
             >
               <div
                 className={`mx-auto w-full max-w-[1600px] ${
-                  isDashboard ? "xl:flex xl:h-full xl:min-h-0 xl:flex-col" : ""
+                  isSingleScreenPage ? "xl:flex xl:h-full xl:min-h-0 xl:flex-col" : ""
                 }`}
               >
                 {children}

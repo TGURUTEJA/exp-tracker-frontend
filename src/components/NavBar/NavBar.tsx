@@ -74,6 +74,25 @@ const NavBar = () => {
       response = userData;
     }
   }
+  const firstName = response.firstName?.trim() || "";
+  const lastName = response.lastName?.trim() || "";
+  const email = response.email?.trim() || "";
+  const fullName = [firstName, lastName].filter(Boolean).join(" ");
+  const profileName = fullName || email || "Your profile";
+  const profileSubtitle = email
+    ? fullName
+      ? email
+      : "Account email"
+    : "View profile details";
+  const profileInitials =
+    [firstName, lastName]
+      .filter(Boolean)
+      .map((name) => name.charAt(0))
+      .join("")
+      .slice(0, 2)
+      .toUpperCase() ||
+    email.charAt(0).toUpperCase() ||
+    "U";
 
   return (
     <div className="sticky top-0 z-20 flex h-screen h-dvh shrink-0 self-start">
@@ -125,8 +144,9 @@ const NavBar = () => {
         <button
           type="button"
           onClick={() => setShowProfile(true)}
-          aria-label="Open profile"
-          className={`mx-2 mt-2 flex shrink-0 cursor-pointer items-center rounded-lg bg-slate-800 text-left transition-colors hover:bg-slate-700 ${
+          aria-label={`Open profile details for ${profileName}`}
+          title={!open ? `Open profile: ${profileName}` : undefined}
+          className={`mx-2 mt-2 flex min-w-0 shrink-0 cursor-pointer items-center rounded-lg bg-slate-800 text-left transition-colors hover:bg-slate-700 ${
             open ? "gap-2.5 px-3 py-2" : "h-12 justify-center gap-0 px-0"
           }`}
         >
@@ -134,7 +154,7 @@ const NavBar = () => {
             aria-hidden="true"
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-slate-700 text-sm font-semibold text-white"
           >
-            {(response.firstName || response.email || "U").trim().charAt(0).toUpperCase() || "U"}
+            {profileInitials}
           </span>
           <AnimatePresence initial={false}>
             {open && (
@@ -146,9 +166,14 @@ const NavBar = () => {
                 transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
                 className="min-w-0 flex-1"
               >
-                <p className="text-[11px] text-slate-400">Hi,</p>
-                <p className="truncate text-sm font-medium text-white">
-                  {response.firstName || "—"}
+                <p className="text-[10px] font-medium uppercase tracking-wide text-slate-400">
+                  Profile
+                </p>
+                <p className="truncate text-sm font-medium leading-5 text-white">
+                  {profileName}
+                </p>
+                <p className="truncate text-[11px] leading-4 text-slate-400">
+                  {profileSubtitle}
                 </p>
               </motion.div>
             )}

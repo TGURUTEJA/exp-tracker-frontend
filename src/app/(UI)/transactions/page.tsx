@@ -14,11 +14,10 @@ import type {
   TransactionRecord,
 } from "@/types/TransactionTypes";
 import type { AccountDetails } from "@/types/AccountTyes";
-import PageHeader from "@/components/UI/PageHeader";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDownLeft, ArrowUpRight, Pencil, Plus, Trash2, X } from "lucide-react";
 import Link from "next/link";
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 
 type FormState = {
   accountId: string;
@@ -38,12 +37,18 @@ const EMPTY_FORM: FormState = {
   description: "",
 };
 
+const EMPTY_ACCOUNTS: AccountDetails[] = [];
+const EMPTY_TRANSACTIONS: TransactionRecord[] = [];
+
 export default function TransactionsPage() {
   const queryClient = useQueryClient();
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [accountFilter, setAccountFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
+  const [typeFilter, setTypeFilter] = useState<"all" | FormState["kind"]>("all");
+  const [minAmount, setMinAmount] = useState("");
+  const [maxAmount, setMaxAmount] = useState("");
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -71,12 +76,94 @@ export default function TransactionsPage() {
     queryFn: getCategories,
   });
 
-  const accounts = accountsQuery.data?.data?.accountDetailsList ?? [];
+  const accounts = accountsQuery.data?.data?.accountDetailsList ?? EMPTY_ACCOUNTS;
   const categories =
     categoriesQuery.data && !categoriesQuery.data.error
       ? categoriesQuery.data.data ?? []
       : [];
-  const transactions = transactionQuery.data ?? [];
+  const transactions = transactionQuery.data ?? EMPTY_TRANSACTIONS;
+  const amountRangeMax = useMemo(
+    () =>
+      Math.max(
+        1,
+        transactions.reduce(
+          (highestAmount, transaction) => Math.max(highestAmount, transaction.amount),
+          0
+        )
+      ),
+    [transactions]
+  );
+  const minimumSliderValue = Math.min(
+    amountRangeMax,
+    Math.max(0, minAmount === "" ? 0 : Number(minAmount))
+  );
+  const maximumSliderValue = Math.max(
+    minimumSliderValue,
+    Math.min(
+      amountRangeMax,
+      maxAmount === "" ? amountRangeMax : Number(maxAmount)
+    )
+  );
+
+  useEffect(() => {
+    if (transactionQuery.isPending || transactionQuery.isError) return;
+    if (minAmount !== "" && Number(minAmount) > amountRangeMax) {
+      setMinAmount(String(amountRangeMax));
+    }
+    if (maxAmount !== "" && Number(maxAmount) > amountRangeMax) {
+      setMaxAmount("");
+    }
+  }, [
+    amountRangeMax,
+    maxAmount,
+    minAmount,
+    transactionQuery.isError,
+    transactionQuery.isPending,
+  ]);
+
+  const listedTransactions = useMemo(() => {
+    const minimumAmount = minAmount === "" ? null : Number(minAmount);
+    const maximumAmount = maxAmount === "" ? null : Number(maxAmount);
+
+    return transactions.filter((transaction) => {
+      const account = accounts.find(
+        (account) => Number(account.id) === transaction.accountId
+      );
+      const isIncome = isIncomeTransaction(transaction, account);
+
+      if (typeFilter !== "all" && (isIncome ? "income" : "expense") !== typeFilter) {
+        return false;
+      }
+      if (
+        minimumAmount !== null &&
+        Number.isFinite(minimumAmount) &&
+        transaction.amount < minimumAmount
+      ) {
+        return false;
+      }
+      if (
+        maximumAmount !== null &&
+        Number.isFinite(maximumAmount) &&
+        transaction.amount > maximumAmount
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [accounts, maxAmount, minAmount, transactions, typeFilter]);
+
+  const netTotal = useMemo(
+    () =>
+      listedTransactions.reduce((total, transaction) => {
+        const account = accounts.find(
+          (account) => Number(account.id) === transaction.accountId
+        );
+        return total + (isIncomeTransaction(transaction, account)
+          ? transaction.amount
+          : -transaction.amount);
+      }, 0),
+    [accounts, listedTransactions]
+  );
 
   const resetForm = () => {
     setForm({ ...EMPTY_FORM, created: toDateTimeInput(new Date()) });
@@ -130,15 +217,12 @@ export default function TransactionsPage() {
     const accountType = accounts.find(
       (account) => Number(account.id) === transaction.accountId
     );
-    const isLiability = isLiabilityAccount(accountType?.type, accountType?.balance);
-    const increasesNetWorth = isLiability
-      ? transaction.debitCredit.toLowerCase() === "debit"
-      : transaction.debitCredit.toLowerCase() === "credit";
+    const isIncome = isIncomeTransaction(transaction, accountType);
     setForm({
       accountId: String(transaction.accountId),
       categoryId: transaction.categoryId == null ? "" : String(transaction.categoryId),
       amount: String(transaction.amount),
-      kind: increasesNetWorth ? "income" : "expense",
+      kind: isIncome ? "income" : "expense",
       created: transaction.created.slice(0, 16),
       description: transaction.description ?? "",
     });
@@ -175,19 +259,7 @@ export default function TransactionsPage() {
         "Uncategorized";
 
   return (
-    <div className="space-y-3 pb-3">
-      <PageHeader
-        title="Transactions"
-        actions={
-          <Link
-            href="/categories"
-            className="text-xs font-semibold text-yellow-300 underline-offset-4 hover:underline"
-          >
-            Manage categories
-          </Link>
-        }
-      />
-
+    <div className="space-y-3 pb-3 xl:flex xl:h-full xl:min-h-0 xl:flex-col xl:overflow-hidden xl:pb-0">
       {(errorMessage || successMessage) && (
         <div
           role={errorMessage ? "alert" : "status"}
@@ -213,12 +285,53 @@ export default function TransactionsPage() {
         </div>
       )}
 
-      <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_18rem]">
-        <section className="min-w-0 space-y-3">
+      <div className="grid gap-3 xl:min-h-0 xl:flex-1 xl:grid-cols-[minmax(0,1fr)_18rem] xl:grid-rows-[minmax(0,1fr)]">
+        <section className="min-w-0 space-y-3 xl:flex xl:min-h-0 xl:flex-col">
           <div className="rounded-xl border border-white/10 bg-[#0b1220] p-3">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-base font-semibold text-white">Activity</h2>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-semibold text-white">Transactions</h2>
+                <span
+                  aria-live="polite"
+                  aria-label={
+                    transactionQuery.isPending
+                      ? "Loading transaction count"
+                      : transactionQuery.isError
+                        ? "Transaction count unavailable"
+                        : `Total listed: ${listedTransactions.length}`
+                  }
+                  className="rounded-full border border-white/10 px-2 py-0.5 text-[10px] text-slate-300"
+                >
+                  {transactionQuery.isPending
+                    ? "…"
+                    : transactionQuery.isError
+                      ? "—"
+                      : `Total: ${listedTransactions.length}`}
+                </span>
+                <span
+                  aria-live="polite"
+                  aria-label={
+                    transactionQuery.isPending
+                      ? "Loading net total"
+                      : transactionQuery.isError
+                        ? "Net total unavailable"
+                        : `Net total after filters: ${formatCurrency(netTotal)}`
+                  }
+                  className={`whitespace-nowrap rounded-full border border-white/10 px-2 py-0.5 text-[10px] ${
+                    netTotal > 0
+                      ? "text-emerald-300"
+                      : netTotal < 0
+                        ? "text-rose-300"
+                        : "text-slate-300"
+                  }`}
+                >
+                  Net:{" "}
+                  {transactionQuery.isPending
+                    ? "…"
+                    : transactionQuery.isError
+                      ? "—"
+                      : formatCurrency(netTotal)}
+                </span>
               </div>
               <button
                 type="button"
@@ -227,37 +340,41 @@ export default function TransactionsPage() {
                   setEndDate("");
                   setAccountFilter("");
                   setCategoryFilter("");
+                  setTypeFilter("all");
+                  setMinAmount("");
+                  setMaxAmount("");
                 }}
                 className="text-xs font-medium text-yellow-300 hover:text-yellow-200"
               >
                 Clear filters
               </button>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              <label className="text-xs text-slate-400">
-                From
-                <input
-                  type="date"
-                  value={startDate}
-                  onChange={(event) => setStartDate(event.target.value)}
-                  className={filterInputClass}
-                />
-              </label>
-              <label className="text-xs text-slate-400">
-                To
-                <input
-                  type="date"
-                  value={endDate}
-                  onChange={(event) => setEndDate(event.target.value)}
-                  className={filterInputClass}
-                />
-              </label>
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
+              <fieldset className="min-w-0">
+                <legend className="text-xs text-slate-400">Date range</legend>
+                <div className="mt-1.5 grid min-w-0 grid-cols-2 gap-1.5">
+                  <input
+                    type="date"
+                    aria-label="Start date"
+                    value={startDate}
+                    onChange={(event) => setStartDate(event.target.value)}
+                    className={compactFilterInputClass}
+                  />
+                  <input
+                    type="date"
+                    aria-label="End date"
+                    value={endDate}
+                    onChange={(event) => setEndDate(event.target.value)}
+                    className={compactFilterInputClass}
+                  />
+                </div>
+              </fieldset>
               <label className="text-xs text-slate-400">
                 Account
                 <select
                   value={accountFilter}
                   onChange={(event) => setAccountFilter(event.target.value)}
-                  className={filterInputClass}
+                  className={`mt-1.5 ${compactFilterInputClass}`}
                 >
                   <option value="">All accounts</option>
                   {accounts.map((account) => (
@@ -272,7 +389,7 @@ export default function TransactionsPage() {
                 <select
                   value={categoryFilter}
                   onChange={(event) => setCategoryFilter(event.target.value)}
-                  className={filterInputClass}
+                  className={`mt-1.5 ${compactFilterInputClass}`}
                 >
                   <option value="">All categories</option>
                   {categories.map((category) => (
@@ -282,6 +399,84 @@ export default function TransactionsPage() {
                   ))}
                 </select>
               </label>
+              <label className="text-xs text-slate-400">
+                Type
+                <select
+                  value={typeFilter}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setTypeFilter(
+                      value === "income" || value === "expense" ? value : "all"
+                    );
+                  }}
+                  className={`mt-1.5 ${compactFilterInputClass}`}
+                >
+                  <option value="all">All types</option>
+                  <option value="income">Income</option>
+                  <option value="expense">Expense</option>
+                </select>
+              </label>
+              <fieldset className="min-w-0">
+                <legend className="text-xs text-slate-400">Amount range</legend>
+                <div className="mt-1 flex justify-between text-[10px] text-slate-400">
+                  <span title={formatCurrency(minimumSliderValue)}>
+                    Min {formatRangeAmount(minimumSliderValue)}
+                  </span>
+                  <span title={formatCurrency(maximumSliderValue)}>
+                    Max {formatRangeAmount(maximumSliderValue)}
+                  </span>
+                </div>
+                <div className="relative mt-1 h-6">
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-slate-700"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-yellow-400"
+                    style={{
+                      left: `${(minimumSliderValue / amountRangeMax) * 100}%`,
+                      right: `${100 - (maximumSliderValue / amountRangeMax) * 100}%`,
+                    }}
+                  />
+                  <input
+                    type="range"
+                    min="0"
+                    max={amountRangeMax}
+                    step="0.01"
+                    aria-label="Minimum amount"
+                    value={minimumSliderValue}
+                    onChange={(event) => {
+                      const nextMinimum = Math.min(
+                        Number(event.target.value),
+                        maximumSliderValue
+                      );
+                      setMinAmount(nextMinimum === 0 ? "" : String(nextMinimum));
+                    }}
+                    disabled={transactions.length === 0}
+                    className="transaction-range-thumb z-20"
+                  />
+                  <input
+                    type="range"
+                    min="0"
+                    max={amountRangeMax}
+                    step="0.01"
+                    aria-label="Maximum amount"
+                    value={maximumSliderValue}
+                    onChange={(event) => {
+                      const nextMaximum = Math.max(
+                        Number(event.target.value),
+                        minimumSliderValue
+                      );
+                      setMaxAmount(
+                        nextMaximum >= amountRangeMax ? "" : String(nextMaximum)
+                      );
+                    }}
+                    disabled={transactions.length === 0}
+                    className="transaction-range-thumb z-10"
+                  />
+                </div>
+              </fieldset>
             </div>
           </div>
 
@@ -296,18 +491,22 @@ export default function TransactionsPage() {
                 Retry
               </button>
             </div>
-          ) : transactions.length === 0 ? (
+          ) : listedTransactions.length === 0 ? (
             <div className="rounded-xl border border-dashed border-white/15 bg-[#0b1220] p-6 text-center">
-              <p className="font-medium text-white">No transactions found</p>
+              <p className="font-medium text-white">
+                {transactions.length === 0
+                  ? "No transactions found"
+                  : "No transactions match these filters"}
+              </p>
               <p className="mt-1 text-sm text-slate-400">
                 Add your first transaction or adjust the selected filters.
               </p>
             </div>
           ) : (
-            <div className="overflow-hidden rounded-xl border border-white/10 bg-[#0b1220]">
-              <div className="overflow-x-auto">
+            <div className="overflow-hidden rounded-xl border border-white/10 bg-[#0b1220] xl:flex xl:min-h-0 xl:flex-1 xl:flex-col">
+              <div className="overflow-x-auto xl:min-h-0 xl:flex-1 xl:overflow-auto">
                 <table className="w-full min-w-[700px] text-left text-sm">
-                  <thead className="bg-white/[0.03] text-xs uppercase tracking-wide text-slate-400">
+                  <thead className="sticky top-0 z-10 bg-[#0d1524] text-xs uppercase tracking-wide text-slate-400">
                     <tr>
                       <th className="px-4 py-3 font-medium">Transaction</th>
                       <th className="px-4 py-3 font-medium">Account</th>
@@ -317,13 +516,11 @@ export default function TransactionsPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/5">
-                    {transactions.map((transaction) => {
+                    {listedTransactions.map((transaction) => {
                       const account = accounts.find(
                         (account) => Number(account.id) === transaction.accountId
                       );
-                      const increasesNetWorth = isLiabilityAccount(account?.type, account?.balance)
-                        ? transaction.debitCredit.toLowerCase() === "debit"
-                        : transaction.debitCredit.toLowerCase() === "credit";
+                      const increasesNetWorth = isIncomeTransaction(transaction, account);
                       return (
                         <tr key={transaction.id} className="text-slate-300">
                           <td className="px-3 py-2.5">
@@ -372,7 +569,7 @@ export default function TransactionsPage() {
           )}
         </section>
 
-        <section className="h-fit rounded-xl border border-white/10 bg-[#0b1220] p-4">
+        <section className="h-fit rounded-xl border border-white/10 bg-[#0b1220] p-4 xl:h-full xl:min-h-0 xl:overflow-y-auto">
           <div className="mb-3 flex items-center gap-2">
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-yellow-400/10 text-yellow-300">
               {editingId ? <Pencil size={18} /> : <Plus size={19} />}
@@ -525,6 +722,8 @@ export default function TransactionsPage() {
 
 const filterInputClass =
   "mt-1.5 w-full rounded-lg border border-white/10 bg-slate-900 px-3 py-2 text-sm text-white outline-none transition focus:border-yellow-400/70";
+const compactFilterInputClass =
+  "w-full min-w-0 rounded-lg border border-white/10 bg-slate-900 px-2 py-1.5 text-xs text-white outline-none transition focus:border-yellow-400/70";
 
 function toDateTimeInput(date: Date) {
   const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
@@ -548,12 +747,30 @@ function isLiabilityAccount(accountType: string | undefined, balance?: number) {
   );
 }
 
+function isIncomeTransaction(
+  transaction: TransactionRecord,
+  account: AccountDetails | undefined
+) {
+  return isLiabilityAccount(account?.type, account?.balance)
+    ? transaction.debitCredit.toLowerCase() === "debit"
+    : transaction.debitCredit.toLowerCase() === "credit";
+}
+
 function formatCurrency(value: number) {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
+  }).format(value);
+}
+
+function formatRangeAmount(value: number) {
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    notation: "compact",
+    maximumFractionDigits: 1,
   }).format(value);
 }
 

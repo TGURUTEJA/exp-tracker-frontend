@@ -5,103 +5,85 @@ import { useQuery } from "@tanstack/react-query";
 import React from "react";
 
 export default function ProfileCard() {
-    const {data,isPending,isError} = useQuery({
-    queryKey: ['dashboard'],
+  const { data, isPending, isError } = useQuery({
+    queryKey: ["dashboard"],
     queryFn: () => getUserData(),
   });
   const user = !isPending && !isError ? data?.data : null;
   const firstName = user?.firstName?.trim() || "";
   const lastName = user?.lastName?.trim() || "";
+  const email = user?.email?.trim() || "";
   const fullName = [firstName, lastName].filter(Boolean).join(" ");
+  const initials =
+    [firstName, lastName]
+      .filter(Boolean)
+      .map((name) => name.charAt(0))
+      .join("")
+      .slice(0, 2)
+      .toUpperCase() ||
+    email.charAt(0).toUpperCase() ||
+    "U";
 
   return (
-    <div className="min-w-100 p-6 lg:ml-20 flex justify-center animate-fadeIn">
-      {/* CARD CONTAINER */}
-      <div
-        className="
-          w-full max-w-3xl 
-          bg-slate-800 
-          rounded-2xl p-6 
-          shadow-xl 
-          border border-slate-700
-        "
-      >
-        {/* HEADER */}
-        <div className="flex items-center justify-between pb-6 border-b border-slate-700">
-          {/* Avatar + Name */}
-          <div className="flex items-center gap-6">
-            <div
-              className="
-                w-24 h-24 rounded-full 
-                bg-slate-600 
-                flex items-center justify-center 
-                text-4xl font-semibold 
-                border border-slate-500
-              "
-            >
-              A
-            </div>
-
-            <div>
-              <p className="text-slate-300 text-lg">Hi</p>
-              <h1 className="text-white text-2xl font-semibold">
-                {isPending ? "Loading..." : isError ? "Profile unavailable" : fullName || "Profile"}
-              </h1>
-            </div>
-          </div>
-
-          {/* EDIT BUTTON */}
-          <button
-            className="
-              px-4 py-2 
-              bg-slate-700 hover:bg-slate-600 
-              text-white rounded-lg 
-              border border-slate-600
-            "
-          >
-            Edit
-          </button>
+    <section className="w-full" aria-busy={isPending}>
+      <div className="flex min-w-0 items-center gap-4 border-b border-slate-700 pb-5 pr-10">
+        <div
+          aria-hidden="true"
+          className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-yellow-300/20 bg-yellow-400/10 text-xl font-semibold text-yellow-200"
+        >
+          {initials}
         </div>
-
-        {/* PERSONAL INFO TITLE */}
-        <h2 className="mt-6 mb-4 text-lg text-white font-semibold underline underline-offset-4">
-          Personal Info
-        </h2>
-
-        {/* INFO GRID */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          
-          {/* First Name */}
-          <div className="flex flex-col">
-            <label className="text-slate-400 text-sm">First Name</label>
-            <p className="text-white text-base mt-1">{firstName || "—"}</p>
-          </div>
-
-          {/* Second Name */}
-          <div className="flex flex-col">
-            <label className="text-slate-400 text-sm">Second Name</label>
-            <p className="text-white text-base mt-1">{lastName || "—"}</p>
-          </div>
-
-          {/* DOB */}
-          <div className="flex flex-col">
-            <label className="text-slate-400 text-sm">Date of Birth</label>
-            <p className="text-white text-base mt-1">{user?.dob || "—"}</p>
-          </div>
-
-          {/* Email */}
-          <div className="flex flex-col">
-            <label className="text-slate-400 text-sm">Email</label>
-            <p className="text-white text-base mt-1">{user?.email || "Managed by your sign-in account"}</p>
-          </div>
-
+        <div className="min-w-0">
+          <p className="text-xs font-medium uppercase tracking-[0.16em] text-yellow-300">
+            Profile details
+          </p>
+          <h2 id="profile-dialog-title" className="mt-1 truncate text-xl font-semibold text-white">
+            {isPending
+              ? "Loading profile…"
+              : isError
+                ? "Profile unavailable"
+                : fullName || "Your profile"}
+          </h2>
+          <p className="mt-1 text-sm text-slate-400">Personal account information</p>
         </div>
       </div>
-    </div>
+
+      <h3 className="mb-3 mt-5 text-sm font-semibold text-slate-200">Personal information</h3>
+      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="rounded-xl border border-slate-700/80 bg-slate-800/60 p-3.5">
+          <dt className="text-xs font-medium text-slate-400">First name</dt>
+          <dd className="mt-1 break-words text-sm font-medium text-white">
+            {isPending ? "Loading…" : firstName || "Not provided"}
+          </dd>
+        </div>
+        <div className="rounded-xl border border-slate-700/80 bg-slate-800/60 p-3.5">
+          <dt className="text-xs font-medium text-slate-400">Last name</dt>
+          <dd className="mt-1 break-words text-sm font-medium text-white">
+            {isPending ? "Loading…" : lastName || "Not provided"}
+          </dd>
+        </div>
+        <div className="rounded-xl border border-slate-700/80 bg-slate-800/60 p-3.5">
+          <dt className="text-xs font-medium text-slate-400">Date of birth</dt>
+          <dd className="mt-1 break-words text-sm font-medium text-white">
+            {isPending ? "Loading…" : user?.dob || "Not provided"}
+          </dd>
+        </div>
+        <div className="rounded-xl border border-slate-700/80 bg-slate-800/60 p-3.5 sm:col-span-2">
+          <dt className="text-xs font-medium text-slate-400">Email address</dt>
+          <dd className="mt-1 break-all text-sm font-medium text-white">
+            {isPending
+              ? "Loading…"
+              : email || "Managed by your sign-in account"}
+          </dd>
+        </div>
+      </dl>
+      {isError && (
+        <p role="alert" className="mt-4 text-sm text-rose-300">
+          Could not load your profile details.
+        </p>
+      )}
+    </section>
   );
 }
-
-
-
 
    

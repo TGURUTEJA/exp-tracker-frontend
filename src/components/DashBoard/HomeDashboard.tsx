@@ -6,12 +6,18 @@ import type { BudgetRecord } from "@/types/BudgetTypes";
 import type { Category } from "@/app/actions";
 import type { TransactionRecord } from "@/types/TransactionTypes";
 import { useDashboardFilters } from "@/context/DashboardFiltersContext";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, useMemo } from "react";
 import { getPeriodWindow } from "@/components/Account/periodBalance";
+import CreateCategotiesModel from "@/components/Categories/CreateCategotiesModel";
+import CreateTransactionModal from "@/components/DashBoard/CreateTransactionModal";
+import CreateBudgetModal from "@/components/DashBoard/CreateBudgetModal";
 import {
   ArrowDownLeft,
   ArrowUpRight,
   ArrowUpRightFromSquare,
+  ChevronLeft,
+  ChevronRight,
   Plus,
   Sparkles,
   Target,
@@ -24,7 +30,11 @@ const cardButtonClass =
 const cardPrimaryButtonClass =
   "inline-flex items-center gap-1.5 rounded-lg bg-yellow-400 px-2.5 py-1 text-xs font-bold text-slate-950 transition hover:bg-yellow-300";
 
+const TRANSACTIONS_PER_PAGE = 6;
+
 export default function HomeDashboard() {
+  const [isCreateTransactionOpen, setIsCreateTransactionOpen] = useState(false);
+  const [transactionPage, setTransactionPage] = useState(1);
   const transactionsQuery = useQuery({
     queryKey: ["transactions", "all"],
     queryFn: () => getTransactions(),
@@ -35,6 +45,19 @@ export default function HomeDashboard() {
   });
   const transactions = Array.isArray(transactionsQuery.data) ? transactionsQuery.data : [];
   const accounts = accountsQuery.data?.data?.accountDetailsList ?? [];
+
+  const transactionPagination = useMemo(() => {
+    const totalPages = Math.ceil(transactions.length / TRANSACTIONS_PER_PAGE);
+    const startIndex = (transactionPage - 1) * TRANSACTIONS_PER_PAGE;
+    const endIndex = startIndex + TRANSACTIONS_PER_PAGE;
+    return {
+      totalPages,
+      currentPage: transactionPage,
+      paginatedTransactions: transactions.slice(startIndex, endIndex),
+      hasNextPage: transactionPage < totalPages,
+      hasPrevPage: transactionPage > 1,
+    };
+  }, [transactions, transactionPage]);
 
   return (
     <section className="grid gap-3 lg:grid-cols-2 xl:h-full xl:min-h-0 xl:grid-cols-[repeat(16,minmax(0,1fr))] xl:grid-rows-2" aria-label="Home dashboard overview">
@@ -83,14 +106,15 @@ export default function HomeDashboard() {
             >
               <ArrowUpRightFromSquare size={14} aria-hidden="true" />
             </Link>
-            <Link
-              href="/transactions"
+            <button
+              type="button"
+              onClick={() => setIsCreateTransactionOpen(true)}
               aria-label="Add transaction"
               title="Add transaction"
               className={cardPrimaryButtonClass}
             >
               <Plus size={15} aria-hidden="true" />
-            </Link>
+            </button>
           </div>
         </div>
           {transactionsQuery.isPending ? (
@@ -109,24 +133,70 @@ export default function HomeDashboard() {
               </Link>
             </div>
           ) : (
-            <ul className="divide-y divide-white/5">
-              {transactions.slice(0, 5).map((transaction) => (
-                <RecentTransaction
-                  key={transaction.id}
-                  transaction={transaction}
-                  account={accounts.find((account) => Number(account.id) === transaction.accountId)}
-                />
-              ))}
-            </ul>
+            <>
+              <ul className="divide-y divide-white/5">
+                {transactionPagination.paginatedTransactions.map((transaction) => (
+                  <RecentTransaction
+                    key={transaction.id}
+                    transaction={transaction}
+                    account={accounts.find((account) => Number(account.id) === transaction.accountId)}
+                  />
+                ))}
+              </ul>
+              {transactionPagination.totalPages > 1 && (
+                <div className="flex items-center justify-center gap-0.5 border-t border-white/5 px-2 py-1">
+                  <button
+                    type="button"
+                    onClick={() => setTransactionPage((p) => Math.max(1, p - 1))}
+                    disabled={!transactionPagination.hasPrevPage}
+                    aria-label="Previous page"
+                    className="inline-flex h-5 w-5 items-center justify-center rounded text-slate-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <ChevronLeft size={12} />
+                  </button>
+                  {Array.from({ length: transactionPagination.totalPages }, (_, i) => i + 1).map((page) => (
+                    <button
+                      key={page}
+                      type="button"
+                      onClick={() => setTransactionPage(page)}
+                      aria-label={`Page ${page}`}
+                      aria-current={page === transactionPagination.currentPage ? "page" : undefined}
+                      className={`inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded px-1 text-[10px] font-medium transition ${
+                        page === transactionPagination.currentPage
+                          ? "bg-yellow-400 text-slate-950"
+                          : "text-slate-500 hover:text-white"
+                      }`}
+                    >
+                      {page}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setTransactionPage((p) => Math.min(transactionPagination.totalPages, p + 1))}
+                    disabled={!transactionPagination.hasNextPage}
+                    aria-label="Next page"
+                    className="inline-flex h-5 w-5 items-center justify-center rounded text-slate-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <ChevronRight size={12} />
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </div>
       <BudgetProgressCard />
+      <CreateTransactionModal
+        open={isCreateTransactionOpen}
+        setOpen={setIsCreateTransactionOpen}
+      />
 
     </section>
   );
 }
 
 export function CategoryActivityCard() {
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const queryClient = useQueryClient();
   const { period, dailyRange } = useDashboardFilters();
   const transactionsQuery = useQuery({
     queryKey: ["transactions", "all"],
@@ -182,14 +252,15 @@ export function CategoryActivityCard() {
           >
             <ArrowUpRightFromSquare size={14} aria-hidden="true" />
           </Link>
-          <Link
-            href="/categories"
+          <button
+            type="button"
+            onClick={() => setIsCreateModalOpen(true)}
             aria-label="Add category"
             title="Add category"
             className={cardPrimaryButtonClass}
           >
             <Plus size={15} aria-hidden="true" />
-          </Link>
+          </button>
         </div>
       </div>
       {categoriesQuery.isPending || transactionsQuery.isPending || accountsQuery.isPending ? (
@@ -250,11 +321,19 @@ export function CategoryActivityCard() {
           })}
         </div>
       )}
+      <CreateCategotiesModel
+        open={isCreateModalOpen}
+        setOpen={setIsCreateModalOpen}
+        onSuccess={() => {
+          void queryClient.invalidateQueries({ queryKey: ["categories"] });
+        }}
+      />
     </section>
   );
 }
 
 export function BudgetProgressCard() {
+  const [isCreateBudgetOpen, setIsCreateBudgetOpen] = useState(false);
   const transactionsQuery = useQuery({
     queryKey: ["transactions", "all"],
     queryFn: () => getTransactions(),
@@ -313,14 +392,15 @@ export function BudgetProgressCard() {
           >
             <ArrowUpRightFromSquare size={14} aria-hidden="true" />
           </Link>
-          <Link
-            href="/budgets"
+          <button
+            type="button"
+            onClick={() => setIsCreateBudgetOpen(true)}
             aria-label="Add budget"
             title="Add budget"
             className={cardPrimaryButtonClass}
           >
             <Plus size={15} aria-hidden="true" />
-          </Link>
+          </button>
         </div>
       </div>
 
@@ -385,6 +465,10 @@ export function BudgetProgressCard() {
           ))}
         </div>
       )}
+      <CreateBudgetModal
+        open={isCreateBudgetOpen}
+        setOpen={setIsCreateBudgetOpen}
+      />
     </section>
   );
 }
@@ -400,7 +484,7 @@ function RecentTransaction({
     ? transaction.debitCredit.toLowerCase() === "debit"
     : transaction.debitCredit.toLowerCase() === "credit";
   return (
-    <li className="flex items-center justify-between gap-3 px-4 py-2.5">
+    <li className="flex items-center justify-between gap-3 px-4 py-2">
       <div className="flex min-w-0 items-center gap-3">
         <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
           increasesNetWorth ? "bg-emerald-400/10 text-emerald-300" : "bg-slate-700/60 text-slate-300"

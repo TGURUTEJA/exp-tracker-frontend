@@ -117,4 +117,67 @@ body {
   scrollbar-width: none;
 }
 
+.transaction-range-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 1.5rem;
+  margin: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  pointer-events: none;
+}
+
+.transaction-range-thumb:focus-visible {
+  outline: none;
+}
+
+.transaction-range-thumb::-webkit-slider-runnable-track {
+  height: 4px;
+  background: transparent;
+}
+
+.transaction-range-thumb::-moz-range-track {
+  height: 4px;
+  background: transparent;
+}
+
+.transaction-range-thumb::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  -webkit-appearance: none;
+  appearance: none;
+  border: 2px solid #facc15;
+  border-radius: 9999px;
+  background: #0b1220;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 40%);
+  cursor: grab;
+  pointer-events: auto;
+}
+
+.transaction-range-thumb::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border: 2px solid #facc15;
+  border-radius: 9999px;
+  background: #0b1220;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 40%);
+  cursor: grab;
+  pointer-events: auto;
+}
+
+.transaction-range-thumb:focus-visible::-webkit-slider-thumb,
+.transaction-range-thumb:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 4px rgb(250 204 21 / 30%);
+}
+
+.transaction-range-thumb:disabled::-webkit-slider-thumb,
+.transaction-range-thumb:disabled::-moz-range-thumb {
+  border-color: #64748b;
+  cursor: not-allowed;
+  opacity: 0.5;
+}
 
