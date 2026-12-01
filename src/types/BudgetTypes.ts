@@ -7,6 +7,7 @@ export interface BudgetRecord {
   amount: number;
   isActive: boolean;
   recurrence: string | null;
+  type?: string | null;
   createdAt?: string | null;
   updatedAt?: string | null;
 }
@@ -18,6 +19,7 @@ export interface BudgetPayload {
   amount: number;
   isActive?: boolean;
   recurrence?: string;
+  type?: string;
 }
 
 export interface BudgetResponse<T> {

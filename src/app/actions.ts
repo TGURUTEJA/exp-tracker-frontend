@@ -201,6 +201,7 @@ export interface Category {
   type: string;
   icon?: string;
   color?: string;
+  budgetId?: string | null;
 }
 
 export interface GetCategoriesResponse {

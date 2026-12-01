@@ -9,7 +9,11 @@ import ProfileCompletionGate from "@/components/UserProfileCard/ProfileCompletio
 export default function MainLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isDashboard = pathname === "/";
-  const isSingleScreenPage = isDashboard || pathname === "/transactions";
+  const isSingleScreenPage =
+    isDashboard ||
+    pathname === "/transactions" ||
+    pathname === "/budgets" ||
+    pathname === "/categories";
 
   return (
     <ProfileCompletionGate>

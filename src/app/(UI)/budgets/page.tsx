@@ -7,6 +7,7 @@ import {
   getCategories,
   updateBudget,
 } from "@/app/actions";
+import { useDashboardFilters } from "@/context/DashboardFiltersContext";
 import type { BudgetPayload, BudgetRecord } from "@/types/BudgetTypes";
 import PageHeader from "@/components/UI/PageHeader";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -50,6 +51,7 @@ function emptyForm(): FormState {
 
 export default function BudgetsPage() {
   const queryClient = useQueryClient();
+  const { view } = useDashboardFilters();
   const [form, setForm] = useState<FormState>(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -64,11 +66,25 @@ export default function BudgetsPage() {
     queryFn: getCategories,
   });
 
-  const budgets = Array.isArray(budgetsQuery.data) ? budgetsQuery.data : [];
-  const categories =
+  const allBudgets = Array.isArray(budgetsQuery.data) ? budgetsQuery.data : [];
+  const allCategories =
     categoriesQuery.data && !categoriesQuery.data.error
       ? categoriesQuery.data.data ?? []
       : [];
+
+  // Filter budgets by type from TopBar
+  const budgets =
+    view === "all"
+      ? allBudgets
+      : allBudgets.filter(
+          (b) => b.type?.toLowerCase() === view?.toLowerCase()
+        );
+
+  // Only show categories without budgets (for new budget creation)
+  // and that are EXPENSE type
+  const availableCategories = allCategories.filter(
+    (cat) => !cat.budgetId && cat.type === "EXPENSE"
+  );
 
   const sortedBudgets = [...budgets].sort(
     (left, right) =>
@@ -85,12 +101,16 @@ export default function BudgetsPage() {
     setErrorMessage(null);
     setSuccessMessage(null);
 
+    const selectedCategory = allCategories.find(
+      (c) => Number(c.id) === Number(form.categoryId)
+    );
     const payload: BudgetPayload = {
       categoryId: Number(form.categoryId),
       year: Number(form.year),
       month: Number(form.month),
       amount: Number(form.amount),
       isActive: form.isActive,
+      type: selectedCategory?.type,
     };
 
     try {
@@ -100,7 +120,10 @@ export default function BudgetsPage() {
       if (response.error) {
         throw new Error(response.message || "Budget could not be saved");
       }
-      await queryClient.invalidateQueries({ queryKey: ["budgets"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["budgets"] }),
+        queryClient.invalidateQueries({ queryKey: ["categories"] }),
+      ]);
       setSuccessMessage(editingId ? "Budget updated." : "Budget created.");
       resetForm();
     } catch (error) {
@@ -135,7 +158,10 @@ export default function BudgetsPage() {
       if (response.error || !response.data) {
         throw new Error(response.message || "Budget could not be deleted");
       }
-      await queryClient.invalidateQueries({ queryKey: ["budgets"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["budgets"] }),
+        queryClient.invalidateQueries({ queryKey: ["categories"] }),
+      ]);
       if (editingId === budget.id) resetForm();
       setSuccessMessage("Budget deleted.");
     } catch (error) {
@@ -146,22 +172,12 @@ export default function BudgetsPage() {
   };
 
   const categoryName = (categoryId: number) =>
-    categories.find((category) => Number(category.id) === categoryId)?.name ??
+    allCategories.find((category) => Number(category.id) === categoryId)?.name ??
     `Category #${categoryId}`;
 
   return (
-    <div className="space-y-3 pb-3">
-      <PageHeader
-        title="Budgets"
-        actions={
-          <Link
-            href="/categories"
-            className="text-xs font-semibold text-yellow-300 underline-offset-4 hover:underline"
-          >
-            Manage categories
-          </Link>
-        }
-      />
+    <div className="space-y-3 pb-3 xl:flex xl:h-full xl:min-h-0 xl:flex-col xl:overflow-hidden xl:pb-0">
+      <PageHeader title="Budgets" />
 
       {(errorMessage || successMessage) && (
         <div
@@ -188,8 +204,39 @@ export default function BudgetsPage() {
         </div>
       )}
 
-      <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_18rem]">
-        <section className="min-w-0 space-y-3">
+      <div className="grid gap-3 xl:min-h-0 xl:flex-1 xl:grid-cols-[minmax(0,1fr)_18rem] xl:grid-rows-[minmax(0,1fr)]">
+        <section className="min-w-0 space-y-3 xl:flex xl:min-h-0 xl:flex-col">
+          <div className="rounded-xl border border-white/10 bg-[#0b1220] p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-semibold text-white">Budgets</h2>
+                <span
+                  aria-live="polite"
+                  aria-label={
+                    budgetsQuery.isPending
+                      ? "Loading budget count"
+                      : budgetsQuery.isError
+                        ? "Budget count unavailable"
+                        : `Total budgets: ${sortedBudgets.length}`
+                  }
+                  className="rounded-full border border-white/10 px-2 py-0.5 text-[10px] text-slate-300"
+                >
+                  {budgetsQuery.isPending
+                    ? "…"
+                    : budgetsQuery.isError
+                      ? "—"
+                      : `Total: ${sortedBudgets.length}`}
+                </span>
+              </div>
+              <Link
+                href="/categories"
+                className="text-xs font-medium text-yellow-300 hover:text-yellow-200"
+              >
+                Manage categories
+              </Link>
+            </div>
+          </div>
+
           {budgetsQuery.isPending ? (
             <div
               role="status"
@@ -224,13 +271,14 @@ export default function BudgetsPage() {
               </p>
             </div>
           ) : (
-            <div className="overflow-hidden rounded-xl border border-white/10 bg-[#0b1220]">
-              <div className="overflow-x-auto">
+            <div className="overflow-hidden rounded-xl border border-white/10 bg-[#0b1220] xl:flex xl:min-h-0 xl:flex-1 xl:flex-col">
+              <div className="overflow-x-auto xl:min-h-0 xl:flex-1 xl:overflow-auto">
                 <table className="w-full min-w-[620px] text-left text-sm">
-                  <thead className="bg-white/[0.03] text-xs uppercase tracking-wide text-slate-400">
+                  <thead className="sticky top-0 z-10 bg-[#0d1524] text-xs uppercase tracking-wide text-slate-400">
                     <tr>
                       <th className="px-4 py-3 font-medium">Category</th>
                       <th className="px-4 py-3 font-medium">Period</th>
+                      <th className="px-4 py-3 font-medium">Type</th>
                       <th className="px-4 py-3 text-right font-medium">Limit</th>
                       <th className="px-4 py-3 font-medium">Status</th>
                       <th className="px-4 py-3 text-right font-medium">Actions</th>
@@ -244,6 +292,17 @@ export default function BudgetsPage() {
                         </td>
                         <td className="px-3 py-2.5">
                           {MONTHS[(budget.month - 1 + 12) % 12]} {budget.year}
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <span
+                            className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${
+                              budget.type?.toUpperCase() === "INCOME"
+                                ? "bg-emerald-400/10 text-emerald-300"
+                                : "bg-amber-400/10 text-amber-300"
+                            }`}
+                          >
+                            {budget.type || "EXPENSE"}
+                          </span>
                         </td>
                         <td className="px-3 py-2.5 text-right font-semibold text-slate-200">
                           {formatCurrency(budget.amount)}
@@ -288,7 +347,7 @@ export default function BudgetsPage() {
           )}
         </section>
 
-        <section className="h-fit rounded-xl border border-white/10 bg-[#0b1220] p-4">
+        <section className="h-fit rounded-xl border border-white/10 bg-[#0b1220] p-4 xl:h-full xl:min-h-0 xl:overflow-y-auto">
           <div className="mb-3 flex items-center gap-2">
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-yellow-400/10 text-yellow-300">
               {editingId ? <Pencil size={18} /> : <Plus size={19} />}
@@ -307,11 +366,11 @@ export default function BudgetsPage() {
             <p role="alert" className="mb-4 text-sm text-red-300">
               Could not load categories: {categoriesQuery.error.message}
             </p>
-          ) : categories.length === 0 && !categoriesQuery.isPending ? (
+          ) : availableCategories.length === 0 && !editingId && !categoriesQuery.isPending ? (
             <div className="mb-4 rounded-lg border border-amber-400/20 bg-amber-950/20 p-3 text-sm text-amber-100">
-              Create a category before adding budgets.{" "}
+              All expense categories already have budgets.{" "}
               <Link href="/categories" className="font-semibold underline">
-                Go to categories
+                Create more categories
               </Link>
             </div>
           ) : null}
@@ -325,14 +384,21 @@ export default function BudgetsPage() {
                 onChange={(event) =>
                   setForm({ ...form, categoryId: event.target.value })
                 }
+                disabled={!!editingId}
                 className={inputClass}
               >
                 <option value="">Select a category</option>
-                {categories.map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {category.name}
-                  </option>
-                ))}
+                {editingId
+                  ? allCategories.map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.name}
+                      </option>
+                    ))
+                  : availableCategories.map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.name}
+                      </option>
+                    ))}
               </select>
             </label>
 
@@ -402,7 +468,12 @@ export default function BudgetsPage() {
             <div className="flex gap-2 pt-1">
               <button
                 type="submit"
-                disabled={categoriesQuery.isPending || categories.length === 0}
+                disabled={
+                  categoriesQuery.isPending ||
+                  (editingId
+                    ? allCategories.length === 0
+                    : availableCategories.length === 0)
+                }
                 className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-yellow-400 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-yellow-300 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {editingId ? <Pencil size={15} /> : <Plus size={17} />}

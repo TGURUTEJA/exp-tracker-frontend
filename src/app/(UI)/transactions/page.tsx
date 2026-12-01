@@ -14,6 +14,7 @@ import type {
   TransactionRecord,
 } from "@/types/TransactionTypes";
 import type { AccountDetails } from "@/types/AccountTyes";
+import { useDashboardFilters } from "@/context/DashboardFiltersContext";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDownLeft, ArrowUpRight, Pencil, Plus, Trash2, X } from "lucide-react";
 import Link from "next/link";
@@ -42,11 +43,11 @@ const EMPTY_TRANSACTIONS: TransactionRecord[] = [];
 
 export default function TransactionsPage() {
   const queryClient = useQueryClient();
+  const { view: typeFilter } = useDashboardFilters();
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [accountFilter, setAccountFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
-  const [typeFilter, setTypeFilter] = useState<"all" | FormState["kind"]>("all");
   const [minAmount, setMinAmount] = useState("");
   const [maxAmount, setMaxAmount] = useState("");
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
@@ -340,7 +341,6 @@ export default function TransactionsPage() {
                   setEndDate("");
                   setAccountFilter("");
                   setCategoryFilter("");
-                  setTypeFilter("all");
                   setMinAmount("");
                   setMaxAmount("");
                 }}
@@ -349,7 +349,7 @@ export default function TransactionsPage() {
                 Clear filters
               </button>
             </div>
-            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
               <fieldset className="min-w-0">
                 <legend className="text-xs text-slate-400">Date range</legend>
                 <div className="mt-1.5 grid min-w-0 grid-cols-2 gap-1.5">
@@ -397,23 +397,6 @@ export default function TransactionsPage() {
                       {category.name}
                     </option>
                   ))}
-                </select>
-              </label>
-              <label className="text-xs text-slate-400">
-                Type
-                <select
-                  value={typeFilter}
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    setTypeFilter(
-                      value === "income" || value === "expense" ? value : "all"
-                    );
-                  }}
-                  className={`mt-1.5 ${compactFilterInputClass}`}
-                >
-                  <option value="all">All types</option>
-                  <option value="income">Income</option>
-                  <option value="expense">Expense</option>
                 </select>
               </label>
               <fieldset className="min-w-0">

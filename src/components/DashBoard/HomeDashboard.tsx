@@ -586,7 +586,7 @@ function isExpense(
   const category = categories.find(
     (item) => Number(item.id) === transaction.categoryId
   );
-  if (category) return category.type === "NEED" || category.type === "WANT";
+  if (category) return category.type === "EXPENSE";
   const account = accounts.find(
     (account) => Number(account.id) === transaction.accountId
   );
