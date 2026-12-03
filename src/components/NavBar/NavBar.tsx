@@ -3,12 +3,12 @@
 import { usePathname, useRouter } from "next/navigation";
 import {
   Home,
-  Tags,
   ReceiptText,
-  Wallet,
   LogOut,
   Menu,
   X,
+  PieChart,
+  Wallet,
 } from "lucide-react";
 import Link from "next/link";
 import { LogoutUser } from "@/actions/AuthActions";
@@ -29,8 +29,9 @@ const NavBar = () => {
   const links = [
     { name: "Home", href: "/", icon: <Home size={18} /> },
     { name: "Transactions", href: "/transactions", icon: <ReceiptText size={18} /> },
-    { name: "Budgets", href: "/budgets", icon: <Wallet size={18} /> },
-    { name: "Categories", href: "/categories", icon: <Tags size={18} /> },
+    // { name: "Budgets", href: "/budgets", icon: <Wallet size={18} /> }, // DEPRECATED: Replaced by Category Budget
+    // { name: "Categories", href: "/categories", icon: <Tags size={18} /> }, // DEPRECATED: Merged into Category Budget
+    { name: "Category Budget", href: "/category-budget", icon: <PieChart size={18} /> },
   ];
 
   const pathname = usePathname();

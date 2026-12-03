@@ -29,6 +29,31 @@ Frontend actions in `src/app/actions.ts` call the app-service; coordinate API ch
 - [Account feature notes](../account-change.md) — current account behavior and design decisions.
 - [Workspace change log](../change-log.md) — dated reasons and validation for changes.
 
+## Category-Budget Consolidation API (2026-12-01)
+
+Unified category and budget management endpoints. These supersede the separate category and budget APIs.
+
+### New Unified API
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/App/category-budget/categories` | List categories with budgets |
+| POST | `/api/App/category-budget/categories` | Create category with optional budget |
+| PUT | `/api/App/category-budget/categories/{id}` | Update category |
+| DELETE | `/api/App/category-budget/categories/{id}` | Delete category (cascades to budgets) |
+| POST | `/api/App/category-budget/budgets` | Add monthly budget to category |
+| PUT | `/api/App/category-budget/budgets/{id}` | Update budget |
+| DELETE | `/api/App/category-budget/budgets/{id}` | Remove budget |
+
+### Deprecated APIs
+
+⚠️ **Deprecated:** Use the consolidated endpoints above instead.
+
+| Deprecated | Replacement |
+|------------|-------------|
+| `/api/App/category/*` | `/api/App/category-budget/categories` |
+| `/api/App/budget/*` | `/api/App/category-budget/budgets` |
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

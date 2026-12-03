@@ -16,6 +16,16 @@ import type {
   TransactionRecord,
   TransactionResponse,
 } from "@/types/TransactionTypes";
+import type {
+  CategoryBudget,
+  CategoryBudgetListResponse,
+  CategoryBudgetResponse,
+  CreateCategoryBudgetRequest,
+  UpdateCategoryRequest,
+  SetMonthlyBudgetRequest,
+  UpdateMonthlyBudgetRequest,
+  MonthlyBudgetResponse,
+} from "@/types/CategoryBudgetTypes";
 import { customApiCall } from "./service";
 
 export async function getUserData() {
@@ -214,6 +224,144 @@ export async function getCategories() {
   return customApiCall<GetCategoriesResponse>("/api/App/category/get_category", "GET", {
     withCredentials: true,
   });
+}
+
+// =============================================================================
+// Unified Category-Budget API (New)
+// =============================================================================
+
+/**
+ * Get all categories with their embedded budgets
+ * @param year Optional year filter
+ * @param month Optional month filter
+ */
+export async function getCategoriesWithBudgets(
+  year?: number,
+  month?: number
+): Promise<CategoryBudget[]> {
+  const search = new URLSearchParams();
+  if (year !== undefined) {
+    search.set("year", String(year));
+  }
+  if (month !== undefined) {
+    search.set("month", String(month));
+  }
+  const query = search.size > 0 ? `?${search.toString()}` : "";
+  const response = await customApiCall<CategoryBudgetListResponse>(
+    `/api/App/category-budget/categories${query}`,
+    "GET",
+    { withCredentials: true }
+  );
+  if (response.error || !response.data) {
+    throw new Error(response.message || "Failed to fetch categories with budgets");
+  }
+  return response.data;
+}
+
+/**
+ * Create a new category with an optional initial budget
+ */
+export async function createCategoryWithBudget(
+  payload: CreateCategoryBudgetRequest
+): Promise<CategoryBudget> {
+  const response = await customApiCall<CategoryBudgetResponse>(
+    "/api/App/category-budget/categories",
+    "POST",
+    { body: payload, withCredentials: true }
+  );
+  if (response.error || !response.data) {
+    throw new Error(response.message || "Failed to create category with budget");
+  }
+  return response.data;
+}
+
+/**
+ * Update a category and/or its budget
+ * @param id Category ID
+ * @param payload Update payload
+ */
+export async function updateCategoryBudget(
+  id: number,
+  payload: UpdateCategoryRequest
+): Promise<CategoryBudget> {
+  const response = await customApiCall<CategoryBudgetResponse>(
+    `/api/App/category-budget/categories/${id}`,
+    "PUT",
+    { body: payload, withCredentials: true }
+  );
+  if (response.error || !response.data) {
+    throw new Error(response.message || "Failed to update category");
+  }
+  return response.data;
+}
+
+/**
+ * Delete a category and all its budgets
+ * @param id Category ID
+ */
+export async function deleteCategoryBudget(id: number): Promise<boolean> {
+  const response = await customApiCall<CategoryBudgetResponse>(
+    `/api/App/category-budget/categories/${id}`,
+    "DELETE",
+    { withCredentials: true }
+  );
+  if (response.error) {
+    throw new Error(response.message || "Failed to delete category");
+  }
+  return true;
+}
+
+/**
+ * Set a monthly budget for a category (creates or updates)
+ */
+export async function setMonthlyBudget(
+  payload: SetMonthlyBudgetRequest
+): Promise<MonthlyBudgetResponse> {
+  const response = await customApiCall<MonthlyBudgetResponse>(
+    "/api/App/category-budget/budgets",
+    "POST",
+    { body: payload, withCredentials: true }
+  );
+  if (response.error) {
+    throw new Error(response.message || "Failed to set monthly budget");
+  }
+  return response;
+}
+
+/**
+ * Update a monthly budget
+ * @param id Budget ID
+ * @param payload Update payload
+ */
+export async function updateMonthlyBudget(
+  id: string,
+  payload: UpdateMonthlyBudgetRequest
+): Promise<MonthlyBudgetResponse> {
+  const response = await customApiCall<MonthlyBudgetResponse>(
+    `/api/App/category-budget/budgets/${id}`,
+    "PUT",
+    { body: payload, withCredentials: true }
+  );
+  if (response.error) {
+    throw new Error(response.message || "Failed to update monthly budget");
+  }
+  return response;
+}
+
+/**
+ * Delete a monthly budget
+ * @param id Budget ID
+ */
+export async function deleteMonthlyBudget(id: string): Promise<boolean> {
+  const response = await customApiCall<MonthlyBudgetResponse>(
+    `/api/App/category-budget/budgets/${id}`,
+    "DELETE",
+    { withCredentials: true }
+  );
+  if (response.error) {
+    throw new Error(response.message || "Failed to delete monthly budget");
+  }
+  return true;
 }
 
 function isAccountTransaction(value: unknown): value is AccountTransaction {
